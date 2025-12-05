@@ -190,7 +190,10 @@
     <div id="yupmessager-widget">
         <div id="yupmessager-widget-container">
             <div class="widget-header">
-                <h3>YupMessager</h3>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <img id="yup-logo" src="https://yupmessager.com/logo-icon.svg" alt="Yup" style="width:28px; height:28px;" />
+                    <h3>YupMessager</h3>
+                </div>
                 <button class="widget-close" onclick="toggleWidget()">×</button>
             </div>
             <div class="widget-content" id="widget-content">
@@ -206,11 +209,15 @@
     </div>
 
     <script>
-        const API_URL = window.YUPMESSAGER_API_URL || 'http://localhost:8080';
+        const params = new URLSearchParams(location.search);
+        const API_URL = params.get('api') || window.YUPMESSAGER_API_URL || 'http://localhost:8080';
+        const LOGO_URL = window.YUPMESSAGER_LOGO || params.get('logo') || 'https://yupmessager.com/logo-icon.svg';
         let token = null;
         let ws = null;
         let currentChat = null;
         let chats = [];
+
+        document.getElementById('yup-logo').src = LOGO_URL;
 
         function toggleWidget() {
             const container = document.getElementById('yupmessager-widget-container');
@@ -375,4 +382,3 @@
     </script>
 </body>
 </html>
-

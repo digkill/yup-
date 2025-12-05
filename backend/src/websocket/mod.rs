@@ -83,8 +83,46 @@ impl Handler<ClientMessage> for ChatServer {
     type Result = ();
 
     fn handle(&mut self, msg: ClientMessage, _: &mut Context<Self>) {
-        // Broadcast message to all sessions in the chat
-        // For now, broadcast to all connected users
+        // Try to parse JSON for targeted delivery (WebRTC signalling)
+        if let Ok(parsed) = serde_json::from_str::<WsMessage>(&msg.msg) {
+            if parsed.r#type == "webrtc_signal" {
+                // data should contain target_id, chat_id (optional), signal
+                let target_id_opt = parsed
+                    .data
+                    .get("target_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok());
+                let chat_id_opt = parsed
+                    .data
+                    .get("chat_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| Uuid::parse_str(s).ok());
+                let signal_opt = parsed.data.get("signal");
+
+                if let (Some(target_id), Some(signal)) = (target_id_opt, signal_opt) {
+                    if let Some(addr) = self.sessions.get(&target_id) {
+                        let relay = WsMessage {
+                            r#type: "webrtc_signal".to_string(),
+                            data: serde_json::json!({
+                                "from": msg.user_id,
+                                "chat_id": chat_id_opt,
+                                "signal": signal
+                            }),
+                        };
+                        if let Ok(txt) = serde_json::to_string(&relay) {
+                            addr.do_send(Message(txt));
+                            return;
+                        }
+                    } else {
+                        log::debug!("WebRTC: target {} not connected", target_id);
+                    }
+                } else {
+                    log::debug!("WebRTC: missing target_id or signal in payload");
+                }
+            }
+        }
+
+        // Broadcast message to all sessions (legacy behavior)
         for (user_id, addr) in &self.sessions {
             if *user_id != msg.user_id {
                 addr.do_send(Message(msg.msg.clone()));
@@ -241,4 +279,3 @@ pub async fn websocket_handler(
         }
     }
 }
-

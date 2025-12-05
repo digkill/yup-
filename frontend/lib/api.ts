@@ -5,9 +5,6 @@ const WS_URL = process.env.NEXT_PUBLIC_WS_URL || API_URL.replace('http', 'ws');
 
 const api = axios.create({
   baseURL: `${API_URL}/api`,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 // Add token to requests
@@ -210,6 +207,9 @@ export const groupsAPI = {
   removeMember: async (id: string, user_id: string) => {
     await api.delete(`/groups/${id}/members/${user_id}`);
   },
+  delete: async (id: string) => {
+    await api.delete(`/groups/${id}`);
+  },
 };
 
 export const channelsAPI = {
@@ -250,15 +250,20 @@ export const channelsAPI = {
     const response = await api.post(`/channels/${id}/messages`, data);
     return response.data;
   },
+  delete: async (id: string) => {
+    await api.delete(`/channels/${id}`);
+  },
 };
 
 export const filesAPI = {
   upload: async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
-    // Don't set Content-Type header - let the browser set it with the correct boundary
-    // The filename will be extracted from FormData on the backend
-    const response = await api.post('/files/upload', formData);
+    const response = await api.post('/files/upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     return response.data;
   },
   get: (id: string) => {

@@ -5,6 +5,7 @@ export type WsMessageType =
   | 'status_update'
   | 'typing'
   | 'read_receipt'
+  | 'webrtc_signal'
   | 'error';
 
 export interface WsMessage {
@@ -256,4 +257,3 @@ export class WebSocketClient {
     this.listeners.clear();
   }
 }
-

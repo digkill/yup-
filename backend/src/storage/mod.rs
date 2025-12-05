@@ -15,6 +15,12 @@ pub struct StorageConfig {
 
 impl StorageConfig {
     pub fn from_env() -> Self {
+        let normalize = |val: Option<String>, default: &str| {
+            val
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| default.to_string())
+        };
+
         let use_s3 = env::var("USE_S3")
             .unwrap_or_else(|_| "false".to_string())
             .parse::<bool>()
@@ -22,11 +28,9 @@ impl StorageConfig {
 
         StorageConfig {
             use_s3,
-            bucket_name: env::var("S3_BUCKET_NAME")
-                .unwrap_or_else(|_| "yupmessager-files".to_string()),
-            region: env::var("S3_REGION")
-                .unwrap_or_else(|_| "us-east-1".to_string()),
-            endpoint: env::var("S3_ENDPOINT").ok(),
+            bucket_name: normalize(env::var("S3_BUCKET_NAME").ok(), "yupmessager-files"),
+            region: normalize(env::var("S3_REGION").ok(), "us-east-1"),
+            endpoint: env::var("S3_ENDPOINT").ok().filter(|s| !s.trim().is_empty()),
         }
     }
 }
@@ -70,13 +74,13 @@ impl StorageService {
     pub async fn new() -> Result<Self, StorageError> {
         let config = StorageConfig::from_env();
         let s3_client = if config.use_s3 {
-            let config_loader = aws_config::defaults(BehaviorVersion::latest())
-                .region(aws_sdk_s3::config::Region::new(config.region.clone()));
+            let shared_config = aws_config::defaults(BehaviorVersion::latest())
+                .region(aws_sdk_s3::config::Region::new(config.region.clone()))
+                .load()
+                .await;
 
-            let _aws_config = config_loader.load().await;
-            
-            let mut s3_config = aws_sdk_s3::Config::builder()
-                .region(aws_sdk_s3::config::Region::new(config.region.clone()));
+            let mut s3_config = aws_sdk_s3::config::Builder::from(&shared_config)
+                .behavior_version(BehaviorVersion::latest());
 
             // Если указан кастомный endpoint (для MinIO, LocalStack и т.д.)
             if let Some(endpoint) = &config.endpoint {

@@ -1,4 +1,6 @@
 use actix_web::{web, HttpResponse, Error};
+use actix_multipart::Multipart;
+use futures_util::StreamExt;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -80,7 +82,7 @@ pub async fn upload_avatar(
     storage: web::Data<StorageService>,
     req: actix_web::HttpRequest,
     path: web::Path<Uuid>,
-    mut payload: actix_web::web::Payload,
+    mut payload: Multipart,
 ) -> Result<HttpResponse, Error> {
     let user_id = utils::extract_user_id_from_request(&req)?;
     let target_user_id = path.into_inner();
@@ -89,18 +91,30 @@ pub async fn upload_avatar(
         return Err(actix_web::error::ErrorForbidden("Cannot update other user's avatar"));
     }
 
-    use futures_util::StreamExt;
-    use actix_web::web::BytesMut;
+    let mut file_bytes: Vec<u8> = Vec::new();
+    let mut content_type = "image/jpeg".to_string();
 
-    let mut body = BytesMut::new();
     while let Some(item) = payload.next().await {
-        let chunk = item.map_err(|e| actix_web::error::ErrorInternalServerError(e))?;
-        body.extend_from_slice(&chunk);
+        let mut field = item.map_err(|e| actix_web::error::ErrorInternalServerError(e))?;
+        let disposition = field.content_disposition().clone();
+        if disposition.get_name() == Some("file") {
+            if let Some(mime) = field.content_type() {
+                content_type = mime.to_string();
+            }
+            while let Some(chunk) = field.next().await {
+                let data = chunk.map_err(|e| actix_web::error::ErrorInternalServerError(e))?;
+                file_bytes.extend_from_slice(&data);
+            }
+        }
+    }
+
+    if file_bytes.is_empty() {
+        return Err(actix_web::error::ErrorBadRequest("No file uploaded"));
     }
 
     let avatar_id = Uuid::new_v4();
     let file_path = storage
-        .upload_file(avatar_id, &body, "image/jpeg")
+        .upload_file(avatar_id, &file_bytes, &content_type)
         .await
         .map_err(|e| actix_web::error::ErrorInternalServerError(e.to_string()))?;
 
@@ -164,4 +178,3 @@ pub async fn update_profile(
 
     Ok(HttpResponse::Ok().json(UserPublic::from(user)))
 }
-

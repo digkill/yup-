@@ -51,21 +51,19 @@ pub async fn upload_file(
     }
 
     let file_id = Uuid::new_v4();
+    let mut final_mime_type = mime_type.clone();
+    if final_mime_type == mime::APPLICATION_OCTET_STREAM.to_string() {
+        if let Some(guess) = mime_guess::from_path(&filename).first() {
+            final_mime_type = guess.to_string();
+        }
+    }
     let file_extension = Path::new(&filename)
         .extension()
         .and_then(|ext| ext.to_str())
-        .unwrap_or("bin");
+        .map(|ext| ext.to_string())
+        .or_else(|| mime_guess::get_mime_extensions_str(&final_mime_type).and_then(|list| list.first().map(|s| s.to_string())))
+        .unwrap_or_else(|| "bin".to_string());
     let stored_filename = format!("{}.{}", file_id, file_extension);
-
-    // Use mime type from request, or guess from filename
-    let final_mime_type = if mime_type == mime::APPLICATION_OCTET_STREAM.to_string() {
-        mime_guess::from_path(&filename)
-            .first()
-            .map(|m| m.to_string())
-            .unwrap_or_else(|| mime::APPLICATION_OCTET_STREAM.to_string())
-    } else {
-        mime_type
-    };
 
     // Upload to S3 or local storage
     let file_path = storage

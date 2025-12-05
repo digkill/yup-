@@ -21,7 +21,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>{children}</body>
+      <body className={inter.className}>
+        <div className="min-h-screen flex flex-col">
+          <div className="flex-1 flex flex-col">{children}</div>
+          <footer className="w-full border-t bg-white text-center text-xs text-gray-600 py-3">
+            Все права защищены. Разработано компанией MediaRise (mediarise.ru / mediarise.org), 2025.
+          </footer>
+        </div>
+      </body>
     </html>
   )
 }

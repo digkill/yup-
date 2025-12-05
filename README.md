@@ -127,6 +127,10 @@ S3_REGION=us-east-1
 S3_ENDPOINT=http://localhost:9000
 ```
 
+## Copyright
+
+Все права защищены. Разработано компанией MediaRise (mediarise.ru / mediarise.org), 2025.
+
 ## API Endpoints
 
 ### Аутентификация

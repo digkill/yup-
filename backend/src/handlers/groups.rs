@@ -97,6 +97,54 @@ pub async fn get_group(
     Ok(HttpResponse::Ok().json(chat))
 }
 
+pub async fn delete_group(
+    pool: web::Data<PgPool>,
+    req: actix_web::HttpRequest,
+    path: web::Path<Uuid>,
+) -> Result<HttpResponse, Error> {
+    let user_id = utils::extract_user_id_from_request(&req)?;
+    let group_id = path.into_inner();
+
+    // Ensure chat exists and is a group
+    let chat = sqlx::query_as!(
+        Chat,
+        "SELECT * FROM chats WHERE id = $1 AND chat_type = 'group'",
+        group_id
+    )
+    .fetch_optional(pool.get_ref())
+    .await
+    .map_err(|e| actix_web::error::ErrorInternalServerError(e))?
+    .ok_or_else(|| actix_web::error::ErrorNotFound("Group not found"))?;
+
+    // Check permissions: creator or owner role
+    let member = sqlx::query_as!(
+        ChatMember,
+        "SELECT * FROM chat_members WHERE chat_id = $1 AND user_id = $2",
+        group_id,
+        user_id
+    )
+    .fetch_optional(pool.get_ref())
+    .await
+    .map_err(|e| actix_web::error::ErrorInternalServerError(e))?;
+
+    let is_owner = member
+        .as_ref()
+        .and_then(|m| m.role.as_deref())
+        .map(|r| r == "owner")
+        .unwrap_or(false);
+
+    if chat.created_by != user_id && !is_owner {
+        return Err(actix_web::error::ErrorForbidden("Only owner can delete group"));
+    }
+
+    sqlx::query!("DELETE FROM chats WHERE id = $1", group_id)
+        .execute(pool.get_ref())
+        .await
+        .map_err(|e| actix_web::error::ErrorInternalServerError(e))?;
+
+    Ok(HttpResponse::NoContent().finish())
+}
+
 pub async fn update_group(
     pool: web::Data<PgPool>,
     req: actix_web::HttpRequest,
@@ -280,4 +328,3 @@ pub async fn remove_member(
 
     Ok(HttpResponse::NoContent().finish())
 }
-

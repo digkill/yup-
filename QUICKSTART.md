@@ -1,135 +1,77 @@
 # Быстрый старт
 
 ## Предварительные требования
+- PostgreSQL 12+
+- Rust 1.76+ (rustup)
+- Node.js 18+ и Yarn
 
-- Rust 1.70+ (установите через [rustup](https://rustup.rs/))
-- PostgreSQL 12+ (установите через [postgresql.org](https://www.postgresql.org/download/))
-- Node.js 18+ и npm (установите через [nodejs.org](https://nodejs.org/))
+## Переменные окружения
+- Backend: `DATABASE_URL`, `JWT_SECRET`, опционально `APP_ENV`, `USE_S3` и реквизиты S3.
+- Frontend: `NEXT_PUBLIC_API_URL` (например `http://localhost:8080`), `NEXT_PUBLIC_WS_URL` (например `ws://localhost:8080`).
 
-## Шаг 1: Настройка базы данных
-
+## Шаг 1: База данных
 ```bash
-# Создайте базу данных
 createdb yupmessager
-
-# Или через psql:
-psql -U postgres
-CREATE DATABASE yupmessager;
-\q
+# или через psql:
+# psql -U postgres -c 'CREATE DATABASE yupmessager;'
 ```
 
-## Шаг 2: Настройка Backend
-
+## Шаг 2: Backend
 ```bash
 cd backend
-
-# Создайте .env файл
-cat > .env << EOF
+cat > .env << 'EOF'
 DATABASE_URL=postgresql://postgres:password@localhost:5432/yupmessager
-JWT_SECRET=your-secret-key-change-in-production
+JWT_SECRET=your-secret-key
 BIND_ADDRESS=127.0.0.1:8080
+APP_ENV=development
 EOF
 
-# Установите sqlx-cli для миграций
 cargo install sqlx-cli --features postgres
-
-# Запустите миграции
 sqlx migrate run
-
-# Запустите сервер
-cargo run
+cargo run --bin yupmessager-backend
 ```
 
-Backend будет доступен на `http://localhost:8080`
-
-## Шаг 3: Настройка Frontend
-
+## Шаг 3: Frontend
 ```bash
 cd frontend
-
-# Установите зависимости
-npm install
-
-# Создайте .env.local
-cat > .env.local << EOF
+yarn install
+cat > .env.local << 'EOF'
 NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_WS_URL=ws://localhost:8080
 EOF
-
-# Запустите dev сервер
-npm run dev
+yarn dev
 ```
 
-Frontend будет доступен на `http://localhost:3000`
-
-## Шаг 4: Первый запуск
-
-1. Откройте `http://localhost:3000`
-2. Зарегистрируйте нового пользователя
-3. Войдите в систему
-4. Начните общаться!
-
-## Тестирование API
-
+## CLI reset (сброс БД)
 ```bash
-# Регистрация
-curl -X POST http://localhost:8080/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "email": "test@example.com",
-    "password": "password123",
-    "display_name": "Test User"
-  }'
-
-# Вход
-curl -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "test@example.com",
-    "password": "password123"
-  }'
+cd backend
+cargo run --bin reset -- --force --seed   # seed игнорируется при APP_ENV=production
 ```
 
-## Использование виджета
+## Docker
+```bash
+# dev
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# staging
+docker compose -f docker-compose.yml -f docker-compose.stage.yml up --build
+# prod
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+```
 
-1. Скопируйте `widget/index.html` на ваш веб-сервер
-2. Добавьте на ваш сайт:
+## Админка
+- Сделайте пользователя админом: `UPDATE users SET is_admin = TRUE WHERE email='you@example.com';`
+- Откройте `/admin` на фронте (нужен админ-токен).
 
+## Виджет
+- Файлы в `/widget`. Подключение кнопкой:
 ```html
 <script>
-  window.YUPMESSAGER_API_URL = 'http://your-api-url:8080';
+  window.YUPMESSAGER_API_URL = 'https://api.yourdomain.com';
 </script>
-<script src="https://your-domain.com/widget/index.html"></script>
+<script src="https://yourdomain.com/widget/embed.js" async></script>
 ```
+Либо iframe: `<iframe src=".../widget/index.html?api=https://api.yourdomain.com" ...></iframe>`.
 
-## Интеграция с AI
-
-Для интеграции с AI (например, OpenAI, Anthropic и т.д.):
-
-1. Добавьте обработчик в `backend/src/handlers/messages.rs`
-2. При получении сообщения проверьте, нужно ли обработать его через AI
-3. Отправьте запрос к AI API
-4. Верните ответ как сообщение
-
-Пример структуры:
-
-```rust
-// В handlers/messages.rs
-pub async fn send_message_with_ai(...) {
-    // ... существующий код ...
-    
-    // Если сообщение содержит триггер для AI
-    if message.content.as_ref().map(|c| c.starts_with("/ai ")).unwrap_or(false) {
-        let ai_response = call_ai_api(&message.content).await?;
-        // Отправить ответ от AI
-    }
-}
-```
-
-## Проблемы?
-
-- Убедитесь, что PostgreSQL запущен
-- Проверьте переменные окружения
-- Проверьте логи backend и frontend
-- Убедитесь, что порты 8080 и 3000 свободны
-
+## Полезно
+- Порты: backend 8080, frontend 3000.
+- Если sqlx жалуется на доступ к БД при сборке, используйте `SQLX_OFFLINE=1 cargo build --bin yupmessager-backend` (при наличии sqlx-data.json) либо укажите валидный `DATABASE_URL`.
