@@ -1,0 +1,14 @@
+version: "3.9"
+services:
+  backend:
+    environment:
+      APP_ENV: staging
+      RUST_LOG: info
+      DATABASE_URL: ${DATABASE_URL:-postgres://postgres:postgres@db:5432/yupmessager}
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+
+  frontend:
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8080}

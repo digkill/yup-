@@ -1,0 +1,26 @@
+# Backend
+backend/target/
+backend/Cargo.lock
+backend/.env
+backend/uploads/
+backend/*.log
+
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+frontend/.env*.local
+frontend/out/
+frontend/.vercel
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
